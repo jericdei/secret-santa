@@ -1,11 +1,12 @@
-import { Suspense } from "react";
+import { Suspense, type ReactNode } from "react";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { io } from "next/cache";
 import QRCode from "qrcode";
 import {
-  drawNamesAction,
+  drawNameAction,
   joinCelebrationAction,
+  openDrawingAction,
   addWishAction,
   removeParticipantAction,
   removeWishAction,
@@ -18,7 +19,7 @@ import { getCurrentParticipant } from "@/lib/session";
 import { JoinForm } from "@/components/join-form";
 import { WishForm } from "@/components/wish-form";
 import { CopyLink } from "@/components/copy-link";
-import { DrawForm } from "@/components/draw-form";
+import { DrawNameButton, OpenDrawingForm } from "@/components/draw-form";
 import { Envelope } from "@/components/envelope";
 import { HostIncludedToggle } from "@/components/host-included-toggle";
 import { IconButton } from "@/components/icon-button";
@@ -125,7 +126,8 @@ function JoinCard({ celebration, participants }: { celebration: Celebration; par
           <h2 className="mt-2 text-center font-display text-3xl italic">Join the exchange</h2>
           {celebration.drawn_at ? (
             <p className="mt-6 text-center text-ink/70">
-              Names have already been drawn for this celebration. Ask the host to reopen it if you&rsquo;d like to join.
+              The drawing has already started, so registration is closed. Ask {host ? host.name : "the organizer"} if you&rsquo;d
+              still like to join.
             </p>
           ) : (
             <>
@@ -155,6 +157,7 @@ async function Dashboard({
   const myWishes = listWishlist(me.id);
   const giftee = me.assigned_to ? getParticipant(me.assigned_to) : null;
   const gifteeWishes = giftee ? listWishlist(giftee.id) : [];
+  const host = participants.find((p) => p.is_host);
 
   return (
     <div className="grid gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
@@ -166,6 +169,7 @@ async function Dashboard({
                 {gifteeWishes.map((w) => (
                   <li key={w.id} className="flex items-baseline gap-2">
                     <span className="text-cranberry">✶</span>
+                    <div className="min-w-0">
                     {w.url ? (
                       <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="underline decoration-cranberry/40 underline-offset-4 hover:decoration-cranberry">
                         {w.name}
@@ -173,6 +177,8 @@ async function Dashboard({
                     ) : (
                       <span>{w.name}</span>
                     )}
+                    {w.note && <span className="mt-0.5 block whitespace-pre-line text-sm text-ink/60">{w.note}</span>}
+                    </div>
                   </li>
                 ))}
               </ul>
@@ -181,6 +187,10 @@ async function Dashboard({
             )}
           </Envelope>
         )}
+
+        {me.included ? (
+          <NextSteps celebration={celebration} me={me} hasWishes={myWishes.length > 0} hostName={host?.name} />
+        ) : null}
 
         {me.included ? (
           <div className="tag-wrap rotate-[0.6deg]">
@@ -200,6 +210,7 @@ async function Dashboard({
                           {w.url.replace(/^https?:\/\//, "")}
                         </a>
                       )}
+                      {w.note && <p className="mt-0.5 whitespace-pre-line text-sm text-ink/60">{w.note}</p>}
                     </div>
                     <IconButton action={removeWishAction.bind(null, celebration.id, w.id)} label={`Remove ${w.name}`} />
                   </li>
@@ -227,10 +238,108 @@ async function Dashboard({
         {me.is_host ? (
           <HostPanel celebration={celebration} me={me} participants={participants} />
         ) : (
-          <GuestList participants={participants} meId={me.id} />
+          <GuestList participants={participants} meId={me.id} drawingOpen={!!celebration.drawn_at} />
         )}
       </div>
     </div>
+  );
+}
+
+/* ------------------------------------------------------------------ */
+
+function NextSteps({
+  celebration,
+  me,
+  hasWishes,
+  hostName,
+}: {
+  celebration: Celebration;
+  me: Participant;
+  hasWishes: boolean;
+  hostName?: string;
+}) {
+  const drawingOpen = !!celebration.drawn_at;
+  const drawn = !!me.assigned_to;
+  const organizer = me.is_host ? "you" : (hostName ?? "the organizer");
+
+  const steps: { label: string; done: boolean }[] = [
+    { label: "Register for the exchange", done: true },
+    { label: "Add a few wishes to your list", done: hasWishes },
+    { label: me.is_host ? "Open the drawing from the host panel" : `Wait for ${organizer} to open the drawing`, done: drawingOpen },
+    { label: "Draw a name from the hat", done: drawn },
+    { label: `Shop for a gift${celebration.gift_amount ? ` (around ${celebration.gift_amount})` : ""} and keep it secret`, done: false },
+  ];
+
+  let title: string;
+  let body: ReactNode;
+  if (drawn) {
+    title = "Your name is drawn ✶";
+    body = (
+      <>
+        Open your envelope above to see who you&rsquo;re gifting and what&rsquo;s on their wish list. Keep it to yourself, and bring your
+        wrapped gift on {formatDate(celebration.date).long}. You can still add to your own wish list below.
+      </>
+    );
+  } else if (drawingOpen) {
+    title = "The hat is open!";
+    body = (
+      <>
+        It&rsquo;s your turn. Tap the button to draw the person you&rsquo;ll be Secret Santa for. You can&rsquo;t draw yourself, and
+        nobody else will see who you got.
+        {!hasWishes && " Don't forget to add a few wishes below so your own Santa has some ideas."}
+      </>
+    );
+  } else if (!hasWishes) {
+    title = `Welcome to the list, ${me.name}!`;
+    body = (
+      <>
+        Next, add a few things you&rsquo;d love to your wish list below. Your Secret Santa will see it once they draw your name.
+      </>
+    );
+  } else if (me.is_host) {
+    title = "You're all set";
+    body = (
+      <>
+        Your wish list is in. When everyone has registered, open the drawing from the host panel. Then everyone, you included, draws
+        their own name on this page.
+      </>
+    );
+  } else {
+    title = "Sit back and relax ✶";
+    body = (
+      <>
+        You&rsquo;re registered and your wish list is in. Now sit back and relax while you wait for {organizer} to open the drawing.
+        When it opens, come back to this page and tap <strong>&ldquo;Draw a name&rdquo;</strong>. Bookmark this page and use the same
+        phone or browser. It&rsquo;s how we know it&rsquo;s you.
+      </>
+    );
+  }
+
+  return (
+    <section className="tag-wrap -rotate-[0.4deg]">
+      <div className="tag">
+        <p className="field-label">What&rsquo;s next</p>
+        <h2 className="mt-1 font-display text-3xl italic">{title}</h2>
+        <p className="mt-3 text-ink/75">{body}</p>
+
+        {drawingOpen && !drawn && <DrawNameButton action={drawNameAction.bind(null, celebration.id)} />}
+
+        <ol className="mt-6 grid gap-2 border-t border-dashed border-ink/15 pt-5">
+          {steps.map((s, i) => (
+            <li key={s.label} className={`flex items-center gap-3 text-sm ${s.done ? "text-ink/45 line-through decoration-ink/25" : "text-ink/80"}`}>
+              <span
+                className={`grid size-6 flex-none place-items-center rounded-full font-mono text-[0.65rem] no-underline ${
+                  s.done ? "bg-pine text-cream" : "border border-ink/25 text-ink/50"
+                }`}
+              >
+                {s.done ? "✓" : i + 1}
+              </span>
+              {s.label}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </section>
   );
 }
 
@@ -263,6 +372,7 @@ async function HostPanel({
   const counts = wishCounts(celebration.id);
   const inHat = participants.filter((p) => p.included).length;
   const drawn = !!celebration.drawn_at;
+  const drawnCount = participants.filter((p) => p.included && p.assigned_to).length;
 
   return (
     <>
@@ -279,7 +389,7 @@ async function HostPanel({
             </span>
           </div>
           <div>
-            <p className="text-sm text-ink/65">Share this link or let guests scan the code. Each person joins with their name and fills in a wish list.</p>
+            <p className="text-sm text-ink/65">Share this link or let guests scan the code. Each person joins with their name, fills in a wish list, then draws their own name once you open the drawing.</p>
             <CopyLink url={url} />
           </div>
         </div>
@@ -305,6 +415,7 @@ async function HostPanel({
                 <p className="font-mono text-[0.65rem] uppercase tracking-[0.15em] text-cream/45">
                   {p.is_host ? (p.included ? "Host · exchanging" : "Host · organizing only") : "Guest"}
                   {p.included ? ` · ${counts.get(p.id) ?? 0} wish${counts.get(p.id) === 1 ? "" : "es"}` : ""}
+                  {drawn && p.included ? (p.assigned_to ? " · drawn ✓" : " · yet to draw") : ""}
                 </p>
               </div>
               {!p.is_host && !drawn && (
@@ -319,10 +430,11 @@ async function HostPanel({
         )}
 
         <div className="mt-6 border-t border-cream/10 pt-6">
-          <DrawForm
-            drawn={drawn}
+          <OpenDrawingForm
+            open={drawn}
             count={inHat}
-            drawAction={drawNamesAction.bind(null, celebration.id)}
+            drawnCount={drawnCount}
+            openAction={openDrawingAction.bind(null, celebration.id)}
             resetAction={resetDrawAction.bind(null, celebration.id)}
           />
         </div>
@@ -331,8 +443,9 @@ async function HostPanel({
   );
 }
 
-function GuestList({ participants, meId }: { participants: Participant[]; meId: string }) {
+function GuestList({ participants, meId, drawingOpen }: { participants: Participant[]; meId: string; drawingOpen: boolean }) {
   const people = participants.filter((p) => p.included);
+  const drawnCount = people.filter((p) => p.assigned_to).length;
   return (
     <section className="rounded-[2rem] border border-cream/15 bg-pine-2/80 p-6 backdrop-blur sm:p-8">
       <div className="flex items-baseline justify-between">
@@ -347,7 +460,11 @@ function GuestList({ participants, meId }: { participants: Participant[]; meId: 
           </li>
         ))}
       </ul>
-      <p className="mt-6 text-sm text-cream/55">The host will draw names when everyone&rsquo;s in. Check back here to open your envelope.</p>
+      <p className="mt-6 text-sm text-cream/55">
+        {drawingOpen
+          ? `The drawing is open. ${drawnCount} of ${people.length} have drawn a name.`
+          : "The organizer will open the drawing once everyone's in. Check back here to draw your name."}
+      </p>
     </section>
   );
 }

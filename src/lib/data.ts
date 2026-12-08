@@ -2,6 +2,8 @@ import "server-only";
 import { nanoid } from "nanoid";
 import { db, type Celebration, type Participant, type WishlistItem } from "./db";
 
+const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ");
+
 export function createCelebration(input: {
   name: string;
   giftAmount: string | null;
@@ -47,6 +49,7 @@ export function listParticipants(celebrationId: string) {
 }
 
 export function addParticipant(celebrationId: string, name: string) {
+  name = normalizeName(name);
   const p = { id: nanoid(12), token: nanoid(32) };
   db.query("INSERT INTO participants (id, celebration_id, name, token) VALUES ($id, $cid, $name, $token)").run({
     id: p.id,
@@ -71,32 +74,66 @@ export function listWishlist(participantId: string) {
     .all(participantId);
 }
 
-export function addWishlistItem(participantId: string, name: string, url: string | null) {
-  db.query("INSERT INTO wishlist_items (id, participant_id, name, url) VALUES (?, ?, ?, ?)").run(nanoid(12), participantId, name, url);
+export function addWishlistItem(participantId: string, name: string, url: string | null, note: string | null) {
+  db.query("INSERT INTO wishlist_items (id, participant_id, name, url, note) VALUES (?, ?, ?, ?, ?)").run(
+    nanoid(12),
+    participantId,
+    name,
+    url,
+    note,
+  );
 }
 
 export function removeWishlistItem(participantId: string, itemId: string) {
   db.query("DELETE FROM wishlist_items WHERE id = ? AND participant_id = ?").run(itemId, participantId);
 }
 
-/** Random derangement as a single cycle: nobody draws themselves, no 2-person swaps when 3+. */
-export function drawNames(celebrationId: string) {
-  const people = db
+/** Case-insensitive (accent-sensitive) lookup so two people can't register under the same name. */
+export function findParticipantByName(celebrationId: string, name: string) {
+  const wanted = normalizeName(name);
+  return (
+    listParticipants(celebrationId).find(
+      (p) => normalizeName(p.name).localeCompare(wanted, undefined, { sensitivity: "accent" }) === 0,
+    ) ?? null
+  );
+}
+
+function includedParticipants(celebrationId: string) {
+  return db
     .query<Participant, [string]>("SELECT * FROM participants WHERE celebration_id = ? AND included = 1")
     .all(celebrationId);
-  if (people.length < 2) throw new Error("Need at least 2 people in the exchange to draw names.");
+}
 
-  const shuffled = [...people];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = crypto.getRandomValues(new Uint32Array(1))[0] % (i + 1);
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
+/** Host opens the hat. Registration closes; each participant then draws their own name. */
+export function openDrawing(celebrationId: string) {
+  if (includedParticipants(celebrationId).length < 2) throw new Error("Need at least 2 people in the exchange to open the drawing.");
+  db.query("UPDATE celebrations SET drawn_at = datetime('now') WHERE id = ? AND drawn_at IS NULL").run(celebrationId);
+}
 
+/**
+ * One participant draws a name from the hat. Never themselves, never a name already taken.
+ * With two drawers left, if the other drawer's own name is still in the hat it must go to
+ * the current drawer, otherwise the last person would be left holding only their own name.
+ */
+export function drawName(celebrationId: string, participantId: string) {
   db.transaction(() => {
-    db.query("UPDATE participants SET assigned_to = NULL WHERE celebration_id = ?").run(celebrationId);
-    const assign = db.query("UPDATE participants SET assigned_to = ? WHERE id = ?");
-    shuffled.forEach((giver, i) => assign.run(shuffled[(i + 1) % shuffled.length].id, giver.id));
-    db.query("UPDATE celebrations SET drawn_at = datetime('now') WHERE id = ?").run(celebrationId);
+    if (!getCelebration(celebrationId)?.drawn_at) throw new Error("The organizer hasn't opened the drawing yet.");
+    const people = includedParticipants(celebrationId);
+    const me = people.find((p) => p.id === participantId);
+    if (!me) throw new Error("You're not in this exchange.");
+    if (me.assigned_to) return;
+
+    const taken = new Set(people.map((p) => p.assigned_to).filter(Boolean));
+    const drawers = people.filter((p) => !p.assigned_to);
+    let pool = people.filter((p) => p.id !== me.id && !taken.has(p.id));
+    if (drawers.length === 2) {
+      const other = drawers.find((p) => p.id !== me.id)!;
+      if (!taken.has(other.id)) pool = [other];
+    }
+    if (pool.length === 0) throw new Error("No names left in the hat. Ask the organizer to reset the drawing.");
+
+    const pick = pool[crypto.getRandomValues(new Uint32Array(1))[0] % pool.length];
+    db.query("UPDATE participants SET assigned_to = ? WHERE id = ?").run(pick.id, me.id);
   })();
 }
 

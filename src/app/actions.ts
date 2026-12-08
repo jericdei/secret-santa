@@ -6,8 +6,10 @@ import {
   addParticipant,
   addWishlistItem,
   createCelebration,
-  drawNames,
+  drawName,
+  findParticipantByName,
   getCelebration,
+  openDrawing,
   removeParticipant,
   removeWishlistItem,
   resetDraw,
@@ -15,7 +17,15 @@ import {
 } from "@/lib/data";
 import { getCurrentParticipant, setParticipantCookie } from "@/lib/session";
 
-export type FormState = { error?: string } | undefined;
+export type FormState =
+  | {
+      error?: string;
+      /** Set when the name is already registered, so the form can ask "is this you?" */
+      existingName?: string;
+      /** The value the person typed, to refill the form. */
+      name?: string;
+    }
+  | undefined;
 
 const str = (fd: FormData, key: string, max = 120) => String(fd.get(key) ?? "").trim().slice(0, max);
 
@@ -49,10 +59,13 @@ export async function createCelebrationAction(_prev: FormState, fd: FormData): P
 export async function joinCelebrationAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const celebration = getCelebration(celebrationId);
   if (!celebration) return { error: "This celebration no longer exists." };
-  if (celebration.drawn_at) return { error: "Names have already been drawn. Ask the host to reopen the exchange." };
+  if (celebration.drawn_at) return { error: "The drawing has already started, so registration is closed. Ask the organizer." };
 
   const name = str(fd, "name", 60);
   if (!name) return { error: "Tell us your name." };
+
+  const existing = findParticipantByName(celebrationId, name);
+  if (existing) return { existingName: existing.name, name };
 
   const { token } = addParticipant(celebrationId, name);
   await setParticipantCookie(celebrationId, token);
@@ -68,8 +81,9 @@ export async function addWishAction(celebrationId: string, _prev: FormState, fd:
   if (!name) return { error: "What would you like?" };
   const url = normalizeUrl(str(fd, "url", 2000));
   if (url === false) return { error: "That link doesn't look right." };
+  const note = str(fd, "note", 300) || null;
 
-  addWishlistItem(me.id, name, url);
+  addWishlistItem(me.id, name, url, note);
   revalidatePath(`/c/${celebrationId}`);
   return undefined;
 }
@@ -101,10 +115,22 @@ export async function removeParticipantAction(celebrationId: string, participant
   revalidatePath(`/c/${celebrationId}`);
 }
 
-export async function drawNamesAction(celebrationId: string): Promise<FormState> {
+export async function openDrawingAction(celebrationId: string): Promise<FormState> {
   await requireHost(celebrationId);
   try {
-    drawNames(celebrationId);
+    openDrawing(celebrationId);
+  } catch (e) {
+    return { error: (e as Error).message };
+  }
+  revalidatePath(`/c/${celebrationId}`);
+  return undefined;
+}
+
+export async function drawNameAction(celebrationId: string): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (!me) return { error: "You're not part of this celebration." };
+  try {
+    drawName(celebrationId, me.id);
   } catch (e) {
     return { error: (e as Error).message };
   }

@@ -38,11 +38,15 @@ function open() {
       participant_id  TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
       name            TEXT NOT NULL,
       url             TEXT,
+      note            TEXT,
       created_at      TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE INDEX IF NOT EXISTS idx_participants_celebration ON participants(celebration_id);
     CREATE INDEX IF NOT EXISTS idx_wishlist_participant ON wishlist_items(participant_id);
   `);
+  // Migrations for databases created before a column existed.
+  const wishCols = db.query<{ name: string }, []>("PRAGMA table_info(wishlist_items)").all().map((c) => c.name);
+  if (!wishCols.includes("note")) db.exec("ALTER TABLE wishlist_items ADD COLUMN note TEXT;");
   return db;
 }
 
@@ -54,6 +58,7 @@ export type Celebration = {
   name: string;
   gift_amount: string | null;
   date: string;
+  /** When the host opened the drawing (participants draw their own names after this). */
   drawn_at: string | null;
   created_at: string;
 };
@@ -74,5 +79,6 @@ export type WishlistItem = {
   participant_id: string;
   name: string;
   url: string | null;
+  note: string | null;
   created_at: string;
 };

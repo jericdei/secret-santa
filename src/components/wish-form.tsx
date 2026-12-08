@@ -17,6 +17,18 @@ export function WishForm({ action }: { action: (prev: FormState, fd: FormData) =
         </span>
         <input name="url" type="text" inputMode="url" maxLength={2000} placeholder="https://…" className="field text-base not-italic" />
       </label>
+      <label className="grid gap-1">
+        <span className="field-label">
+          Notes <span className="normal-case tracking-normal text-ink/50">(optional)</span>
+        </span>
+        <textarea
+          name="note"
+          rows={2}
+          maxLength={300}
+          placeholder="Size M, any color but yellow, the blue one if they have it…"
+          className="field resize-y text-base not-italic"
+        />
+      </label>
       {state?.error && <p className="rounded-lg bg-cranberry/10 px-4 py-2 text-sm text-cranberry-dark">{state.error}</p>}
       <button type="submit" disabled={pending} className="btn justify-self-start">
         {pending ? "Writing…" : "+ Add to list"}

@@ -19,7 +19,7 @@ export default function Home() {
           {[
             ["I", "Name your celebration and set a budget."],
             ["II", "Share the link. Friends add their names and wish lists."],
-            ["III", "Draw names. Each Santa privately opens their envelope."],
+            ["III", "Open the drawing. Everyone draws their own name in secret."],
           ].map(([n, text]) => (
             <li key={n} className="flex items-start gap-4">
               <span className="grid size-9 flex-none place-items-center rounded-full border border-brass/60 font-display text-sm italic text-brass">
