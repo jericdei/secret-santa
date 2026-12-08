@@ -1,4 +1,5 @@
 import { Suspense, type ReactNode } from "react";
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { io } from "next/cache";
@@ -23,6 +24,19 @@ import { DrawNameButton, OpenDrawingForm } from "@/components/draw-form";
 import { Envelope } from "@/components/envelope";
 import { HostIncludedToggle } from "@/components/host-included-toggle";
 import { IconButton } from "@/components/icon-button";
+
+export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
+  const { id } = await params;
+  await io();
+  const celebration = getCelebration(id);
+  if (!celebration) return { title: "Secret Santa" };
+  const host = listParticipants(id).find((p) => p.is_host);
+  const title = `${celebration.name} · Secret Santa`;
+  const description = `${host ? `${host.name} invited you` : "You're invited"} to a gift exchange on ${formatDate(celebration.date).long}${
+    celebration.gift_amount ? `, ${celebration.gift_amount} per gift` : ""
+  }. Join, add your wish list, and draw a name.`;
+  return { title, description, openGraph: { title, description }, twitter: { title, description } };
+}
 
 export default function CelebrationPage({ params }: PageProps<"/c/[id]">) {
   return (

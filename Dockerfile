@@ -9,7 +9,10 @@ FROM oven/bun:1.3.14 AS builder
 WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
-ENV NEXT_TELEMETRY_DISABLED=1
+# Public URL, baked into prerendered pages' og:image tags. Pass as a build argument.
+ARG APP_URL
+ENV APP_URL=$APP_URL \
+    NEXT_TELEMETRY_DISABLED=1
 RUN bun run build
 
 FROM oven/bun:1.3.14-slim AS runner

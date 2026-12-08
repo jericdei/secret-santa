@@ -13,8 +13,17 @@ const instrument = Instrument_Sans({ variable: "--font-instrument", subsets: ["l
 const dmMono = DM_Mono({ variable: "--font-dm-mono", subsets: ["latin"], weight: ["400", "500"] });
 
 export const metadata: Metadata = {
+  // Absolute base for og:image URLs. APP_URL must be set at build time too, since "/" is prerendered.
+  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
   title: "Secret Santa · The Midnight Workshop",
   description: "Draw names, share wish lists, keep the secret.",
+  openGraph: {
+    type: "website",
+    siteName: "Secret Santa",
+    title: "Secret Santa · The Midnight Workshop",
+    description: "Draw names, share wish lists, keep the secret.",
+  },
+  twitter: { card: "summary_large_image" },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
