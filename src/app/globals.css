@@ -1,26 +1,311 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --color-pine: #0c2a21;
+  --color-pine-2: #12382c;
+  --color-pine-3: #1c4a3a;
+  --color-cream: #f7f0e1;
+  --color-paper: #fbf6ea;
+  --color-cranberry: #b3242b;
+  --color-cranberry-dark: #8a1a20;
+  --color-brass: #c9a44c;
+  --color-ink: #23201b;
+  --font-display: var(--font-fraunces);
+  --font-sans: var(--font-instrument);
+  --font-mono: var(--font-dm-mono);
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
-  }
+html {
+  background: var(--color-pine);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+  color: var(--color-cream);
+  font-family: var(--font-sans), system-ui, sans-serif;
+}
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(1200px 600px at 80% -10%, rgba(201, 164, 76, 0.16), transparent 60%),
+    radial-gradient(900px 500px at -10% 110%, rgba(179, 36, 43, 0.18), transparent 60%),
+    radial-gradient(1px 1px at 12% 22%, rgba(255, 255, 255, 0.5), transparent),
+    radial-gradient(1px 1px at 68% 14%, rgba(255, 255, 255, 0.45), transparent),
+    radial-gradient(1.5px 1.5px at 38% 62%, rgba(255, 255, 255, 0.35), transparent),
+    radial-gradient(1px 1px at 88% 48%, rgba(255, 255, 255, 0.4), transparent),
+    radial-gradient(1px 1px at 52% 88%, rgba(255, 255, 255, 0.3), transparent),
+    var(--color-pine);
+}
+
+/* ---------- Knit sweater band ---------- */
+.knit {
+  height: 34px;
+  background:
+    linear-gradient(135deg, var(--color-cranberry) 25%, transparent 25%) -12px 0 / 24px 24px,
+    linear-gradient(225deg, var(--color-cranberry) 25%, transparent 25%) -12px 0 / 24px 24px,
+    linear-gradient(315deg, var(--color-cranberry) 25%, transparent 25%) 0 0 / 24px 24px,
+    linear-gradient(45deg, var(--color-cranberry) 25%, transparent 25%) 0 0 / 24px 24px,
+    var(--color-cream);
+  box-shadow: inset 0 -6px 0 var(--color-cranberry-dark), inset 0 6px 0 var(--color-cranberry-dark);
+  position: relative;
+}
+.knit::after {
+  content: "";
+  position: absolute;
+  inset: 12px 0;
+  background: radial-gradient(circle, var(--color-pine) 2.5px, transparent 3px) 0 0 / 24px 10px;
+  opacity: 0.85;
+}
+
+/* ---------- Snowfall ---------- */
+.snow,
+.snow::before,
+.snow::after {
+  position: fixed;
+  inset: -100vh 0 0 0;
+  pointer-events: none;
+  z-index: 0;
+  background-image:
+    radial-gradient(2px 2px at 20px 30px, #fff, transparent),
+    radial-gradient(3px 3px at 140px 120px, rgba(255, 255, 255, 0.8), transparent),
+    radial-gradient(2px 2px at 260px 60px, rgba(255, 255, 255, 0.9), transparent),
+    radial-gradient(2.5px 2.5px at 330px 210px, rgba(255, 255, 255, 0.7), transparent),
+    radial-gradient(1.5px 1.5px at 80px 260px, #fff, transparent);
+  background-size: 380px 300px;
+  animation: snowfall 22s linear infinite;
+  opacity: 0.55;
+}
+.snow::before {
+  content: "";
+  background-size: 520px 420px;
+  animation-duration: 34s;
+  opacity: 0.6;
+  filter: blur(1px);
+}
+.snow::after {
+  content: "";
+  background-size: 260px 240px;
+  animation-duration: 15s;
+  opacity: 0.4;
+}
+@keyframes snowfall {
+  to {
+    transform: translateY(100vh) translateX(40px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .snow,
+  .snow::before,
+  .snow::after {
+    animation: none;
+  }
+}
+
+/* ---------- Gift tag card ---------- */
+.tag {
+  position: relative;
+  color: var(--color-ink);
+  background:
+    repeating-linear-gradient(transparent 0 31px, rgba(35, 32, 27, 0.06) 31px 32px),
+    linear-gradient(180deg, var(--color-paper), var(--color-cream));
+  clip-path: polygon(44px 0, calc(100% - 44px) 0, 100% 44px, 100% 100%, 0 100%, 0 44px);
+  padding: 3.25rem 1.75rem 1.75rem;
+  filter: drop-shadow(0 18px 30px rgba(0, 0, 0, 0.35));
+}
+@media (min-width: 640px) {
+  .tag {
+    padding: 3.5rem 2.5rem 2.25rem;
+  }
+}
+.tag-wrap {
+  position: relative;
+  filter: drop-shadow(0 20px 35px rgba(0, 0, 0, 0.35));
+}
+.tag-wrap > .tag {
+  filter: none;
+}
+/* punched hole + brass grommet */
+.tag-wrap::before {
+  content: "";
+  position: absolute;
+  top: 16px;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  translate: -50% 0;
+  border-radius: 999px;
+  background: var(--color-pine);
+  box-shadow: 0 0 0 4px var(--color-brass), 0 0 0 5px rgba(0, 0, 0, 0.2);
+  z-index: 2;
+}
+/* twine */
+.tag-wrap::after {
+  content: "";
+  position: absolute;
+  top: -46px;
+  left: 50%;
+  width: 2px;
+  height: 66px;
+  background: repeating-linear-gradient(180deg, var(--color-brass) 0 5px, #9c7c33 5px 8px);
+  translate: -50% 0;
+  rotate: 8deg;
+  transform-origin: bottom;
+  z-index: 1;
+}
+
+/* ---------- Postmark stamp ---------- */
+.stamp {
+  display: inline-grid;
+  place-items: center;
+  text-align: center;
+  width: 108px;
+  height: 108px;
+  border-radius: 999px;
+  border: 2px solid currentColor;
+  outline: 1px dashed currentColor;
+  outline-offset: 4px;
+  color: var(--color-cranberry);
+  rotate: -8deg;
+  mix-blend-mode: multiply;
+}
+
+/* ---------- Form controls ---------- */
+.field-label {
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--color-cranberry-dark);
+}
+.field {
+  width: 100%;
+  background: transparent;
+  border: 0;
+  border-bottom: 2px dashed rgba(35, 32, 27, 0.35);
+  padding: 0.45rem 0.1rem;
+  font-family: var(--font-display);
+  font-size: 1.3rem;
+  font-style: italic;
+  color: var(--color-ink);
+  outline: none;
+  transition: border-color 0.2s;
+}
+.field::placeholder {
+  color: rgba(35, 32, 27, 0.35);
+}
+.field:focus {
+  border-bottom-style: solid;
+  border-bottom-color: var(--color-cranberry);
+}
+
+/* ---------- Buttons ---------- */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  padding: 0.8rem 1.4rem;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--color-cream);
+  background: var(--color-cranberry);
+  border-radius: 999px;
+  box-shadow: 0 4px 0 var(--color-cranberry-dark), 0 8px 18px rgba(138, 26, 32, 0.35);
+  transition: transform 0.12s, box-shadow 0.12s, background 0.2s;
+  cursor: pointer;
+}
+.btn:hover {
+  background: #c2292f;
+}
+.btn:active {
+  transform: translateY(3px);
+  box-shadow: 0 1px 0 var(--color-cranberry-dark), 0 4px 10px rgba(138, 26, 32, 0.3);
+}
+.btn:disabled {
+  opacity: 0.6;
+  cursor: progress;
+}
+.btn-ghost {
+  background: transparent;
+  color: var(--color-pine);
+  box-shadow: inset 0 0 0 2px var(--color-pine);
+}
+.btn-ghost:hover {
+  background: rgba(12, 42, 33, 0.07);
+}
+.btn-ghost:active {
+  transform: translateY(1px);
+  box-shadow: inset 0 0 0 2px var(--color-pine);
+}
+
+/* ---------- Custom checkbox (holly toggle) ---------- */
+.holly-check {
+  appearance: none;
+  flex: none;
+  width: 1.6rem;
+  height: 1.6rem;
+  border-radius: 0.4rem;
+  border: 2px solid var(--color-pine);
+  display: grid;
+  place-content: center;
+  cursor: pointer;
+  background: var(--color-paper);
+}
+.holly-check::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  border-radius: 999px;
+  background: var(--color-cranberry);
+  box-shadow: 0.42rem 0.32rem 0 -0.08rem var(--color-cranberry);
+  translate: -0.18rem -0.12rem;
+  scale: 0;
+  transition: scale 0.15s ease-out;
+}
+.holly-check:checked::before {
+  scale: 1;
+}
+
+/* ---------- Envelope reveal ---------- */
+.envelope {
+  perspective: 1200px;
+}
+.envelope-flap {
+  transform-origin: top;
+  transition: transform 0.7s cubic-bezier(0.6, 0, 0.2, 1);
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+}
+.envelope.open .envelope-flap {
+  transform: rotateX(180deg);
+}
+.envelope-letter {
+  transition: transform 0.8s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.envelope-stage {
+  transition: padding-top 0.8s 0.35s cubic-bezier(0.2, 0.8, 0.2, 1);
+}
+.envelope.open .envelope-stage {
+  padding-top: 13rem;
+}
+.envelope.open .envelope-letter {
+  transform: translateY(-9rem);
+}
+.seal {
+  background: radial-gradient(circle at 35% 30%, #d8434a, var(--color-cranberry) 55%, var(--color-cranberry-dark));
+  box-shadow: inset 0 -3px 6px rgba(0, 0, 0, 0.3), 0 4px 10px rgba(0, 0, 0, 0.3);
+}
+
+.fade-up {
+  animation: fade-up 0.6s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
 }

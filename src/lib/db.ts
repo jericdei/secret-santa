@@ -1,0 +1,78 @@
+import "server-only";
+import { Database } from "bun:sqlite";
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+
+const DB_PATH = process.env.DATABASE_PATH ?? path.join(process.cwd(), "data", "secret-santa.sqlite");
+
+declare global {
+  var __santaDb: Database | undefined;
+}
+
+function open() {
+  mkdirSync(path.dirname(DB_PATH), { recursive: true });
+  const db = new Database(DB_PATH, { create: true, strict: true });
+  db.exec("PRAGMA journal_mode = WAL;");
+  db.exec("PRAGMA foreign_keys = ON;");
+  db.exec(`
+    CREATE TABLE IF NOT EXISTS celebrations (
+      id            TEXT PRIMARY KEY,
+      name          TEXT NOT NULL,
+      gift_amount   TEXT,
+      date          TEXT NOT NULL,
+      drawn_at      TEXT,
+      created_at    TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS participants (
+      id              TEXT PRIMARY KEY,
+      celebration_id  TEXT NOT NULL REFERENCES celebrations(id) ON DELETE CASCADE,
+      name            TEXT NOT NULL,
+      token           TEXT NOT NULL UNIQUE,
+      is_host         INTEGER NOT NULL DEFAULT 0,
+      included        INTEGER NOT NULL DEFAULT 1,
+      assigned_to     TEXT REFERENCES participants(id),
+      created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE IF NOT EXISTS wishlist_items (
+      id              TEXT PRIMARY KEY,
+      participant_id  TEXT NOT NULL REFERENCES participants(id) ON DELETE CASCADE,
+      name            TEXT NOT NULL,
+      url             TEXT,
+      created_at      TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE INDEX IF NOT EXISTS idx_participants_celebration ON participants(celebration_id);
+    CREATE INDEX IF NOT EXISTS idx_wishlist_participant ON wishlist_items(participant_id);
+  `);
+  return db;
+}
+
+export const db = globalThis.__santaDb ?? open();
+if (process.env.NODE_ENV !== "production") globalThis.__santaDb = db;
+
+export type Celebration = {
+  id: string;
+  name: string;
+  gift_amount: string | null;
+  date: string;
+  drawn_at: string | null;
+  created_at: string;
+};
+
+export type Participant = {
+  id: string;
+  celebration_id: string;
+  name: string;
+  token: string;
+  is_host: number;
+  included: number;
+  assigned_to: string | null;
+  created_at: string;
+};
+
+export type WishlistItem = {
+  id: string;
+  participant_id: string;
+  name: string;
+  url: string | null;
+  created_at: string;
+};
