@@ -6,6 +6,7 @@ import { io } from "next/cache";
 import QRCode from "qrcode";
 import {
   drawNameAction,
+  hostAddParticipantAction,
   joinCelebrationAction,
   openDrawingAction,
   addWishAction,
@@ -28,6 +29,8 @@ import { HostIncludedToggle } from "@/components/host-included-toggle";
 import { IconButton } from "@/components/icon-button";
 import { NameEditor } from "@/components/name-editor";
 import { DetailsEditor } from "@/components/details-editor";
+import { AddPersonForm } from "@/components/add-person-form";
+import { CopyButton } from "@/components/copy-button";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -445,14 +448,18 @@ async function HostPanel({
                   {p.is_host ? (p.included ? "Host · exchanging" : "Host · organizing only") : "Guest"}
                   {p.included ? ` · ${counts.get(p.id) ?? 0} wish${counts.get(p.id) === 1 ? "" : "es"}` : ""}
                   {drawn && p.included ? (p.assigned_to ? " · drawn ✓" : " · yet to draw") : ""}
+                  {p.claim_token ? " · link not opened yet" : ""}
                 </p>
               </div>
+              {p.claim_token && <CopyButton text={`${url}/claim/${p.claim_token}`} label={`Copy ${p.name.split(" ")[0]}'s link`} />}
               {!p.is_host && !drawn && (
                 <IconButton action={removeParticipantAction.bind(null, celebration.id, p.id)} label={`Remove ${p.name}`} tone="light" confirm={`Remove ${p.name} from the exchange?`} />
               )}
             </li>
           ))}
         </ul>
+
+        {!drawn && <AddPersonForm action={hostAddParticipantAction.bind(null, celebration.id)} />}
 
         {!drawn && (
           <HostIncludedToggle included={!!me.included} action={toggleHostIncludedAction.bind(null, celebration.id)} />

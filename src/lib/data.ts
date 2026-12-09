@@ -52,16 +52,30 @@ export function listParticipants(celebrationId: string) {
     .all(celebrationId);
 }
 
-export function addParticipant(celebrationId: string, name: string) {
+/** `addedByHost` people get a one-time claim link instead of being signed in on this device. */
+export function addParticipant(celebrationId: string, name: string, { addedByHost = false } = {}) {
   name = normalizeName(name);
-  const p = { id: nanoid(12), token: nanoid(32) };
-  db.query("INSERT INTO participants (id, celebration_id, name, token) VALUES ($id, $cid, $name, $token)").run({
-    id: p.id,
-    cid: celebrationId,
-    name,
-    token: p.token,
-  });
+  const p = { id: nanoid(12), token: nanoid(32), claimToken: addedByHost ? nanoid(16) : null };
+  db.query(
+    "INSERT INTO participants (id, celebration_id, name, token, claim_token) VALUES ($id, $cid, $name, $token, $claim)",
+  ).run({ id: p.id, cid: celebrationId, name, token: p.token, claim: p.claimToken });
   return p;
+}
+
+export function getParticipantByClaim(celebrationId: string, claimToken: string) {
+  return db
+    .query<Participant, [string, string]>("SELECT * FROM participants WHERE celebration_id = ? AND claim_token = ?")
+    .get(celebrationId, claimToken);
+}
+
+/** Uses up the claim link and returns the session token, or null if it was already used. */
+export function claimParticipant(celebrationId: string, claimToken: string) {
+  return db.transaction(() => {
+    const p = getParticipantByClaim(celebrationId, claimToken);
+    if (!p) return null;
+    db.query("UPDATE participants SET claim_token = NULL WHERE id = ?").run(p.id);
+    return p.token;
+  })();
 }
 
 export function renameParticipant(celebrationId: string, participantId: string, name: string) {

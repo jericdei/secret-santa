@@ -31,6 +31,7 @@ function open() {
       is_host         INTEGER NOT NULL DEFAULT 0,
       included        INTEGER NOT NULL DEFAULT 1,
       assigned_to     TEXT REFERENCES participants(id),
+      claim_token     TEXT,
       created_at      TEXT NOT NULL DEFAULT (datetime('now'))
     );
     CREATE TABLE IF NOT EXISTS wishlist_items (
@@ -47,6 +48,8 @@ function open() {
   // Migrations for databases created before a column existed.
   const wishCols = db.query<{ name: string }, []>("PRAGMA table_info(wishlist_items)").all().map((c) => c.name);
   if (!wishCols.includes("note")) db.exec("ALTER TABLE wishlist_items ADD COLUMN note TEXT;");
+  const partCols = db.query<{ name: string }, []>("PRAGMA table_info(participants)").all().map((c) => c.name);
+  if (!partCols.includes("claim_token")) db.exec("ALTER TABLE participants ADD COLUMN claim_token TEXT;");
   return db;
 }
 
@@ -71,6 +74,8 @@ export type Participant = {
   is_host: number;
   included: number;
   assigned_to: string | null;
+  /** Set when the host added this person by hand; cleared once they open their personal link. */
+  claim_token: string | null;
   created_at: string;
 };
 

@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import {
   addParticipant,
   addWishlistItem,
+  claimParticipant,
   createCelebration,
   drawName,
   findParticipantByName,
@@ -90,6 +91,31 @@ export async function renameAction(celebrationId: string, _prev: FormState, fd: 
   renameParticipant(celebrationId, me.id, name);
   revalidatePath(`/c/${celebrationId}`);
   return undefined;
+}
+
+export async function hostAddParticipantAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (!me?.is_host) return { error: "Only the host can add people." };
+  if (getCelebration(celebrationId)?.drawn_at) return { error: "The drawing is open, so no one new can be added." };
+
+  const name = str(fd, "name", 60);
+  if (!name) return { error: "Who are you adding?" };
+  const existing = findParticipantByName(celebrationId, name);
+  if (existing) return { error: `${existing.name} is already on the list.`, name };
+
+  addParticipant(celebrationId, name, { addedByHost: true });
+  revalidatePath(`/c/${celebrationId}`);
+  return undefined;
+}
+
+export async function claimSpotAction(celebrationId: string, claimToken: string): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (me?.is_host) return { error: "You're signed in as the host here. Send this link to the person it's for instead." };
+
+  const token = claimParticipant(celebrationId, claimToken);
+  if (!token) return { error: "This link has already been used." };
+  await setParticipantCookie(celebrationId, token);
+  redirect(`/c/${celebrationId}`);
 }
 
 export async function addWishAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
