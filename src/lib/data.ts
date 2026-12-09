@@ -27,6 +27,10 @@ export function createCelebration(input: {
   return { celebrationId, hostToken: host.token };
 }
 
+export function updateCelebrationDetails(id: string, input: { name: string; date: string; giftAmount: string | null }) {
+  db.query("UPDATE celebrations SET name = ?, date = ?, gift_amount = ? WHERE id = ?").run(input.name, input.date, input.giftAmount, id);
+}
+
 export function getCelebration(id: string) {
   return db.query<Celebration, [string]>("SELECT * FROM celebrations WHERE id = ?").get(id);
 }

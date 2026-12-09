@@ -15,6 +15,7 @@ import {
   renameParticipant,
   resetDraw,
   setHostIncluded,
+  updateCelebrationDetails,
 } from "@/lib/data";
 import { getCurrentParticipant, setParticipantCookie } from "@/lib/session";
 
@@ -117,6 +118,21 @@ async function requireHost(celebrationId: string) {
   const me = await getCurrentParticipant(celebrationId);
   if (!me?.is_host) throw new Error("Only the host can do that.");
   return me;
+}
+
+export async function updateDetailsAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (!me?.is_host) return { error: "Only the host can change the celebration details." };
+
+  const name = str(fd, "name");
+  const date = str(fd, "date", 10);
+  const giftAmount = str(fd, "giftAmount", 40) || null;
+  if (!name) return { error: "Give your celebration a name." };
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || Number.isNaN(Date.parse(`${date}T00:00:00Z`))) return { error: "Pick a celebration date." };
+
+  updateCelebrationDetails(celebrationId, { name, date, giftAmount });
+  revalidatePath(`/c/${celebrationId}`);
+  return undefined;
 }
 
 export async function toggleHostIncludedAction(celebrationId: string, included: boolean) {

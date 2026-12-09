@@ -14,6 +14,7 @@ import {
   renameAction,
   resetDrawAction,
   toggleHostIncludedAction,
+  updateDetailsAction,
 } from "@/app/actions";
 import { getCelebration, getParticipant, listParticipants, listWishlist, wishCounts } from "@/lib/data";
 import type { Celebration, Participant } from "@/lib/db";
@@ -26,6 +27,7 @@ import { Envelope } from "@/components/envelope";
 import { HostIncludedToggle } from "@/components/host-included-toggle";
 import { IconButton } from "@/components/icon-button";
 import { NameEditor } from "@/components/name-editor";
+import { DetailsEditor } from "@/components/details-editor";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -413,6 +415,14 @@ async function HostPanel({
           </div>
         </div>
       </section>
+
+      <DetailsEditor
+        name={celebration.name}
+        date={celebration.date}
+        dateLabel={formatDate(celebration.date).long}
+        giftAmount={celebration.gift_amount}
+        action={updateDetailsAction.bind(null, celebration.id)}
+      />
 
       <section className="rounded-[2rem] border border-cream/15 bg-pine-2/80 p-6 backdrop-blur sm:p-8">
         <div className="flex items-baseline justify-between">
