@@ -20,8 +20,6 @@ const dmMono = DM_Mono({
 });
 
 export const metadata: Metadata = {
-  // Absolute base for og:image URLs. APP_URL must be set at build time too, since "/" is prerendered.
-  metadataBase: process.env.APP_URL ? new URL(process.env.APP_URL) : undefined,
   title: "Secret Santa · The Midnight Workshop",
   description: "Draw names, share wish lists, keep the secret.",
   openGraph: {

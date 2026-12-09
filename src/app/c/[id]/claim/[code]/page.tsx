@@ -1,4 +1,5 @@
 import { Suspense } from "react";
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { io } from "next/cache";
@@ -6,6 +7,26 @@ import { claimSpotAction } from "@/app/actions";
 import { getCelebration, getParticipantByClaim, listParticipants } from "@/lib/data";
 import { getCurrentParticipant } from "@/lib/session";
 import { ClaimButton } from "@/components/claim-button";
+import { getBaseUrl } from "@/lib/url";
+
+export async function generateMetadata({ params }: PageProps<"/c/[id]/claim/[code]">): Promise<Metadata> {
+  const { id } = await params;
+  await io();
+  const metadataBase = new URL(await getBaseUrl());
+  const celebration = getCelebration(id);
+  if (!celebration) return { metadataBase, title: "Secret Santa" };
+  const title = `${celebration.name} · Secret Santa`;
+  const description = "You've been added to a Secret Santa gift exchange. Open the link to claim your spot.";
+  // Reuse the celebration's invite card; a page-level openGraph replaces the parent's, image included.
+  const image = { url: `/c/${id}/opengraph-image`, width: 1200, height: 630, alt: `Invitation to ${celebration.name}` };
+  return {
+    metadataBase,
+    title,
+    description,
+    openGraph: { title, description, images: [image] },
+    twitter: { card: "summary_large_image", title, description, images: [image] },
+  };
+}
 
 export default function ClaimPage({ params }: PageProps<"/c/[id]/claim/[code]">) {
   return (

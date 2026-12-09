@@ -1,6 +1,5 @@
 import { Suspense, type ReactNode } from "react";
 import type { Metadata } from "next";
-import { headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { io } from "next/cache";
 import QRCode from "qrcode";
@@ -20,6 +19,7 @@ import {
 import { getCelebration, getParticipant, listParticipants, listWishlist, wishCounts } from "@/lib/data";
 import type { Celebration, Participant } from "@/lib/db";
 import { getCurrentParticipant } from "@/lib/session";
+import { getBaseUrl } from "@/lib/url";
 import { JoinForm } from "@/components/join-form";
 import { WishForm } from "@/components/wish-form";
 import { CopyLink } from "@/components/copy-link";
@@ -35,14 +35,15 @@ import { CopyButton } from "@/components/copy-button";
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
   await io();
+  const metadataBase = new URL(await getBaseUrl());
   const celebration = getCelebration(id);
-  if (!celebration) return { title: "Secret Santa" };
+  if (!celebration) return { metadataBase, title: "Secret Santa" };
   const host = listParticipants(id).find((p) => p.is_host);
   const title = `${celebration.name} · Secret Santa`;
   const description = `${host ? `${host.name} invited you` : "You're invited"} to a gift exchange on ${formatDate(celebration.date).long}${
     celebration.gift_amount ? `, ${celebration.gift_amount} per gift` : ""
   }. Join, add your wish list, and draw a name.`;
-  return { title, description, openGraph: { title, description }, twitter: { title, description } };
+  return { metadataBase, title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
 }
 
 export default function CelebrationPage({ params }: PageProps<"/c/[id]">) {
@@ -370,11 +371,7 @@ function NextSteps({
 /* ------------------------------------------------------------------ */
 
 async function shareUrl(id: string) {
-  if (process.env.APP_URL) return `${process.env.APP_URL.replace(/\/$/, "")}/c/${id}`;
-  const h = await headers();
-  const host = h.get("x-forwarded-host") ?? h.get("host") ?? "localhost:3000";
-  const proto = h.get("x-forwarded-proto") ?? (/^(localhost|127\.|\[::1\])/.test(host) ? "http" : "https");
-  return `${proto}://${host}/c/${id}`;
+  return `${await getBaseUrl()}/c/${id}`;
 }
 
 async function HostPanel({

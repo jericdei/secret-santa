@@ -1,8 +1,26 @@
+import { Suspense } from "react";
+import type { Metadata } from "next";
+import { connection } from "next/server";
 import { CreateForm } from "@/components/create-form";
+import { getBaseUrl } from "@/lib/url";
+
+// The og:image URL needs the public origin, which is only known per request (unless APP_URL is set).
+export async function generateMetadata(): Promise<Metadata> {
+  return { metadataBase: new URL(await getBaseUrl()) };
+}
+
+/** Lets the page shell stay prerendered while the metadata above is resolved at request time. */
+async function DynamicMarker() {
+  await connection();
+  return null;
+}
 
 export default function Home() {
   return (
     <div className="grid items-start gap-16 pt-6 lg:grid-cols-[1.1fr_1fr] lg:gap-20">
+      <Suspense fallback={null}>
+        <DynamicMarker />
+      </Suspense>
       <section className="fade-up lg:sticky lg:top-16">
         <p className="font-mono text-xs uppercase tracking-[0.3em] text-brass">Est. North Pole · Night shift</p>
         <h1 className="mt-5 font-display text-5xl leading-[0.95] text-cream sm:text-7xl [font-variation-settings:'SOFT'_100,'WONK'_1]">
