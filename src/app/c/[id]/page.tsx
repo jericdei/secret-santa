@@ -11,6 +11,7 @@ import {
   addWishAction,
   removeParticipantAction,
   removeWishAction,
+  renameAction,
   resetDrawAction,
   toggleHostIncludedAction,
 } from "@/app/actions";
@@ -24,6 +25,7 @@ import { DrawNameButton, OpenDrawingForm } from "@/components/draw-form";
 import { Envelope } from "@/components/envelope";
 import { HostIncludedToggle } from "@/components/host-included-toggle";
 import { IconButton } from "@/components/icon-button";
+import { NameEditor } from "@/components/name-editor";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -174,88 +176,91 @@ async function Dashboard({
   const host = participants.find((p) => p.is_host);
 
   return (
-    <div className="grid gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
-      <div className="grid content-start gap-16">
-        {giftee && (
-          <Envelope santaName={me.name} gifteeName={giftee.name}>
-            {gifteeWishes.length ? (
-              <ul className="grid gap-2">
-                {gifteeWishes.map((w) => (
-                  <li key={w.id} className="flex items-baseline gap-2">
-                    <span className="text-cranberry">✶</span>
-                    <div className="min-w-0">
-                    {w.url ? (
-                      <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="underline decoration-cranberry/40 underline-offset-4 hover:decoration-cranberry">
-                        {w.name}
-                      </a>
-                    ) : (
-                      <span>{w.name}</span>
-                    )}
-                    {w.note && <span className="mt-0.5 block whitespace-pre-line text-sm text-ink/60">{w.note}</span>}
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            ) : (
-              <p className="text-ink/60">No wishes yet. Time to get creative, or peek again later.</p>
-            )}
-          </Envelope>
-        )}
-
-        {me.included ? (
-          <NextSteps celebration={celebration} me={me} hasWishes={myWishes.length > 0} hostName={host?.name} />
-        ) : null}
-
-        {me.included ? (
-          <div className="tag-wrap rotate-[0.6deg]">
-            <div className="tag">
-              <p className="field-label">Dear Santa,</p>
-              <h2 className="mt-1 font-display text-3xl italic">{me.name}&rsquo;s wish list</h2>
-              <p className="mt-2 text-sm text-ink/60">Only your Secret Santa sees this, once names are drawn.</p>
-
-              <ul className="mt-6 grid gap-1">
-                {myWishes.map((w, i) => (
-                  <li key={w.id} className="group flex items-center gap-3 border-b border-dashed border-ink/15 py-2">
-                    <span className="w-6 font-mono text-xs text-cranberry">{String(i + 1).padStart(2, "0")}</span>
-                    <div className="min-w-0 flex-1">
-                      <p className="font-display text-lg italic">{w.name}</p>
-                      {w.url && (
-                        <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="block truncate font-mono text-xs text-pine-3 underline underline-offset-2">
-                          {w.url.replace(/^https?:\/\//, "")}
+    <>
+      <NameEditor name={me.name} isHost={!!me.is_host} action={renameAction.bind(null, celebration.id)} />
+      <div className="grid gap-16 lg:grid-cols-[1.15fr_1fr] lg:gap-14">
+        <div className="grid content-start gap-16">
+          {giftee && (
+            <Envelope santaName={me.name} gifteeName={giftee.name}>
+              {gifteeWishes.length ? (
+                <ul className="grid gap-2">
+                  {gifteeWishes.map((w) => (
+                    <li key={w.id} className="flex items-baseline gap-2">
+                      <span className="text-cranberry">✶</span>
+                      <div className="min-w-0">
+                      {w.url ? (
+                        <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="underline decoration-cranberry/40 underline-offset-4 hover:decoration-cranberry">
+                          {w.name}
                         </a>
+                      ) : (
+                        <span>{w.name}</span>
                       )}
-                      {w.note && <p className="mt-0.5 whitespace-pre-line text-sm text-ink/60">{w.note}</p>}
-                    </div>
-                    <IconButton action={removeWishAction.bind(null, celebration.id, w.id)} label={`Remove ${w.name}`} />
-                  </li>
-                ))}
-                {myWishes.length === 0 && (
-                  <li className="py-3 font-display text-lg italic text-ink/45">Your list is empty. What&rsquo;s on your mind?</li>
-                )}
-              </ul>
+                      {w.note && <span className="mt-0.5 block whitespace-pre-line text-sm text-ink/60">{w.note}</span>}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="text-ink/60">No wishes yet. Time to get creative, or peek again later.</p>
+              )}
+            </Envelope>
+          )}
 
-              <WishForm action={addWishAction.bind(null, celebration.id)} />
+          {me.included ? (
+            <NextSteps celebration={celebration} me={me} hasWishes={myWishes.length > 0} hostName={host?.name} />
+          ) : null}
+
+          {me.included ? (
+            <div className="tag-wrap rotate-[0.6deg]">
+              <div className="tag">
+                <p className="field-label">Dear Santa,</p>
+                <h2 className="mt-1 font-display text-3xl italic">{me.name}&rsquo;s wish list</h2>
+                <p className="mt-2 text-sm text-ink/60">Only your Secret Santa sees this, once names are drawn.</p>
+
+                <ul className="mt-6 grid gap-1">
+                  {myWishes.map((w, i) => (
+                    <li key={w.id} className="group flex items-center gap-3 border-b border-dashed border-ink/15 py-2">
+                      <span className="w-6 font-mono text-xs text-cranberry">{String(i + 1).padStart(2, "0")}</span>
+                      <div className="min-w-0 flex-1">
+                        <p className="font-display text-lg italic">{w.name}</p>
+                        {w.url && (
+                          <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="block truncate font-mono text-xs text-pine-3 underline underline-offset-2">
+                            {w.url.replace(/^https?:\/\//, "")}
+                          </a>
+                        )}
+                        {w.note && <p className="mt-0.5 whitespace-pre-line text-sm text-ink/60">{w.note}</p>}
+                      </div>
+                      <IconButton action={removeWishAction.bind(null, celebration.id, w.id)} label={`Remove ${w.name}`} />
+                    </li>
+                  ))}
+                  {myWishes.length === 0 && (
+                    <li className="py-3 font-display text-lg italic text-ink/45">Your list is empty. What&rsquo;s on your mind?</li>
+                  )}
+                </ul>
+
+                <WishForm action={addWishAction.bind(null, celebration.id)} />
+              </div>
             </div>
-          </div>
-        ) : (
-          <div className="rounded-3xl border border-dashed border-cream/25 p-8 text-cream/75">
-            <h2 className="font-display text-2xl italic text-cream">You&rsquo;re running the workshop</h2>
-            <p className="mt-2">
-              You&rsquo;re hosting without exchanging gifts, so there&rsquo;s no wish list for you. Want in? Tick &ldquo;Put my name in the
-              hat&rdquo; in the host panel.
-            </p>
-          </div>
-        )}
-      </div>
+          ) : (
+            <div className="rounded-3xl border border-dashed border-cream/25 p-8 text-cream/75">
+              <h2 className="font-display text-2xl italic text-cream">You&rsquo;re running the workshop</h2>
+              <p className="mt-2">
+                You&rsquo;re hosting without exchanging gifts, so there&rsquo;s no wish list for you. Want in? Tick &ldquo;Put my name in the
+                hat&rdquo; in the host panel.
+              </p>
+            </div>
+          )}
+        </div>
 
-      <div className="grid content-start gap-10">
-        {me.is_host ? (
-          <HostPanel celebration={celebration} me={me} participants={participants} />
-        ) : (
-          <GuestList participants={participants} meId={me.id} drawingOpen={!!celebration.drawn_at} />
-        )}
+        <div className="grid content-start gap-10">
+          {me.is_host ? (
+            <HostPanel celebration={celebration} me={me} participants={participants} />
+          ) : (
+            <GuestList participants={participants} meId={me.id} drawingOpen={!!celebration.drawn_at} />
+          )}
+        </div>
       </div>
-    </div>
+    </>
   );
 }
 

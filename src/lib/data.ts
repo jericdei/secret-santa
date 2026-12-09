@@ -60,6 +60,10 @@ export function addParticipant(celebrationId: string, name: string) {
   return p;
 }
 
+export function renameParticipant(celebrationId: string, participantId: string, name: string) {
+  db.query("UPDATE participants SET name = ? WHERE id = ? AND celebration_id = ?").run(normalizeName(name), participantId, celebrationId);
+}
+
 export function setHostIncluded(celebrationId: string, included: boolean) {
   db.query("UPDATE participants SET included = ? WHERE celebration_id = ? AND is_host = 1").run(included ? 1 : 0, celebrationId);
 }

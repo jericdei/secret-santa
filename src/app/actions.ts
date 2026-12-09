@@ -12,6 +12,7 @@ import {
   openDrawing,
   removeParticipant,
   removeWishlistItem,
+  renameParticipant,
   resetDraw,
   setHostIncluded,
 } from "@/lib/data";
@@ -69,6 +70,23 @@ export async function joinCelebrationAction(celebrationId: string, _prev: FormSt
 
   const { token } = addParticipant(celebrationId, name);
   await setParticipantCookie(celebrationId, token);
+  revalidatePath(`/c/${celebrationId}`);
+  return undefined;
+}
+
+export async function renameAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (!me) return { error: "You're not part of this celebration." };
+
+  const name = str(fd, "name", 60);
+  if (!name) return { error: "Your name can't be empty.", name };
+
+  const existing = findParticipantByName(celebrationId, name);
+  if (existing && existing.id !== me.id) {
+    return { error: `Someone named ${existing.name} is already registered. Add a last name or initial to tell you apart.`, name };
+  }
+
+  renameParticipant(celebrationId, me.id, name);
   revalidatePath(`/c/${celebrationId}`);
   return undefined;
 }
