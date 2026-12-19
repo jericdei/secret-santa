@@ -228,3 +228,35 @@ export function wishCounts(celebrationId: string) {
     .all(celebrationId);
   return new Map(rows.map((r) => [r.participant_id, r.n]));
 }
+
+export type UserCelebration = {
+  id: string;
+  name: string;
+  date: string;
+  gift_amount: string | null;
+  drawn_at: string | null;
+  my_name: string;
+  is_host: number;
+  included: number;
+  has_drawn: number;
+  host_name: string | null;
+  people: number;
+};
+
+/** Every celebration this account has a spot in, upcoming first, then past ones (most recent first). */
+export function listUserCelebrations(userId: string) {
+  const rows = db
+    .query<UserCelebration, [string]>(
+      `SELECT c.id, c.name, c.date, c.gift_amount, c.drawn_at,
+         me.name AS my_name, me.is_host, me.included, me.assigned_to IS NOT NULL AS has_drawn,
+         (SELECT h.name FROM participants h WHERE h.celebration_id = c.id AND h.is_host = 1) AS host_name,
+         (SELECT COUNT(*) FROM participants p WHERE p.celebration_id = c.id AND p.included = 1) AS people
+       FROM participants me JOIN celebrations c ON c.id = me.celebration_id
+       WHERE me.user_id = ?`,
+    )
+    .all(userId);
+  const today = new Date().toISOString().slice(0, 10);
+  const upcoming = rows.filter((r) => r.date >= today).sort((a, b) => a.date.localeCompare(b.date));
+  const past = rows.filter((r) => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
+  return { upcoming, past };
+}

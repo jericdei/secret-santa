@@ -6,6 +6,12 @@ import { db, type User } from "./db";
 
 const SESSION_COOKIE = "ss_session";
 const SESSION_DAYS = 180;
+/**
+ * Current time in the same format as Date#toISOString, from SQLite. Reading the clock in JS during
+ * a render is a Cache Components error (the header's account menu renders on every page), so
+ * expiry checks compare against this instead.
+ */
+const NOW_SQL = "strftime('%Y-%m-%dT%H:%M:%fZ', 'now')";
 
 export type CurrentUser = Pick<User, "id" | "username"> & { isAdmin: boolean };
 
@@ -104,11 +110,11 @@ export async function getCurrentUser(): Promise<CurrentUser | null> {
   const id = (await cookies()).get(SESSION_COOKIE)?.value;
   if (!id) return null;
   const row = db
-    .query<Pick<User, "id" | "username">, [string, string]>(
+    .query<Pick<User, "id" | "username">, [string]>(
       `SELECT u.id, u.username FROM sessions s JOIN users u ON u.id = s.user_id
-       WHERE s.id = ? AND s.expires_at > ?`,
+       WHERE s.id = ? AND s.expires_at > ${NOW_SQL}`,
     )
-    .get(id, new Date().toISOString());
+    .get(id);
   return row ? { ...row, isAdmin: isAdminUsername(row.username) } : null;
 }
 
@@ -130,11 +136,11 @@ export function createPasswordReset(userId: string) {
 
 export function findPasswordReset(token: string) {
   return db
-    .query<{ user_id: string; username: string; expires_at: string }, [string, string]>(
+    .query<{ user_id: string; username: string; expires_at: string }, [string]>(
       `SELECT r.user_id, u.username, r.expires_at FROM password_resets r JOIN users u ON u.id = r.user_id
-       WHERE r.token_hash = ? AND r.expires_at > ?`,
+       WHERE r.token_hash = ? AND r.expires_at > ${NOW_SQL}`,
     )
-    .get(hashToken(token), new Date().toISOString());
+    .get(hashToken(token));
 }
 
 /** Sets the new password, uses up the link and signs the user out everywhere. Returns the user id, or null if the link is dead. */
@@ -159,11 +165,11 @@ export type UserRow = { id: string; username: string; created_at: string; spots:
 
 export function listUsers() {
   return db
-    .query<UserRow, [string]>(
+    .query<UserRow, []>(
       `SELECT u.id, u.username, u.created_at,
          (SELECT COUNT(*) FROM participants p WHERE p.user_id = u.id) AS spots,
-         (SELECT MAX(r.expires_at) FROM password_resets r WHERE r.user_id = u.id AND r.expires_at > ?1) AS reset_expires_at
+         (SELECT MAX(r.expires_at) FROM password_resets r WHERE r.user_id = u.id AND r.expires_at > ${NOW_SQL}) AS reset_expires_at
        FROM users u ORDER BY u.created_at DESC`,
     )
-    .all(new Date().toISOString());
+    .all();
 }
