@@ -2,6 +2,8 @@ import { Suspense } from "react";
 import type { Metadata } from "next";
 import { connection } from "next/server";
 import { CreateForm } from "@/components/create-form";
+import { AuthForm } from "@/components/auth-form";
+import { getCurrentUser } from "@/lib/auth";
 import { getBaseUrl } from "@/lib/url";
 
 // The og:image URL needs the public origin, which is only known per request (unless APP_URL is set).
@@ -54,10 +56,22 @@ export default function Home() {
           <div className="tag">
             <p className="field-label text-center">To: Everyone · From: You</p>
             <h2 className="mt-2 text-center font-display text-3xl italic">Start a celebration</h2>
-            <CreateForm />
+            <Suspense fallback={<p className="mt-8 animate-pulse text-center text-ink/50">Checking the list twice…</p>}>
+              <CreateOrSignIn />
+            </Suspense>
           </div>
         </div>
       </section>
     </div>
+  );
+}
+
+async function CreateOrSignIn() {
+  if (await getCurrentUser()) return <CreateForm />;
+  return (
+    <>
+      <p className="mt-3 text-center text-ink/65">Create an account (or sign in) first, so you can come back to it from any device.</p>
+      <AuthForm />
+    </>
   );
 }

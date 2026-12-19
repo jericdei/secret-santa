@@ -28,8 +28,8 @@ export function JoinForm({ action }: { action: (prev: FormState, fd: FormData) =
         <div role="alert" className="rounded-xl border-2 border-dashed border-cranberry/40 bg-cranberry/6 p-4 text-sm text-ink/80">
           <p className="font-display text-lg italic text-cranberry-dark">Are you {state.existingName}?</p>
           <p className="mt-1">
-            Someone named <strong>{state.existingName}</strong> is already registered. If that&rsquo;s you, you&rsquo;re already on
-            the list. Open this link on the phone or browser you signed up with to see your wish list and draw your name.
+            Someone named <strong>{state.existingName}</strong> is already registered. If that&rsquo;s you, you joined with a
+            different account: sign out and sign in with that one. If the host added you, ask them for your personal link.
           </p>
           <p className="mt-2">Not you? Add your last name or an initial so everyone can tell you apart.</p>
           <button

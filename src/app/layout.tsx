@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
+import { Suspense } from "react";
 import Link from "next/link";
 import { Fraunces, Instrument_Sans, DM_Mono } from "next/font/google";
 import "./globals.css";
+import { AccountMenu } from "@/components/account-menu";
 
 const fraunces = Fraunces({
   variable: "--font-fraunces",
@@ -40,7 +42,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <body className="min-h-full flex flex-col">
         <div className="snow" aria-hidden />
         <div className="knit relative z-10" aria-hidden />
-        <header className="relative z-10 mx-auto w-full max-w-6xl px-5 pt-6 sm:px-8">
+        <header className="relative z-10 mx-auto flex w-full max-w-6xl items-center justify-between gap-4 px-5 pt-6 sm:px-8">
           <Link href="/" className="group inline-flex items-baseline gap-3">
             <span className="font-display text-2xl italic text-cream [font-variation-settings:'SOFT'_100,'WONK'_1]">
               Secret Santa
@@ -49,6 +51,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
               The Midnight Workshop
             </span>
           </Link>
+          <Suspense fallback={null}>
+            <AccountMenu />
+          </Suspense>
         </header>
         <main className="relative z-10 mx-auto w-full max-w-6xl flex-1 px-5 pb-20 pt-10 sm:px-8">
           {children}

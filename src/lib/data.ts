@@ -5,6 +5,7 @@ import { db, type Celebration, type Participant, type WishlistItem } from "./db"
 const normalizeName = (name: string) => name.trim().replace(/\s+/g, " ");
 
 export function createCelebration(input: {
+  userId: string;
   name: string;
   giftAmount: string | null;
   date: string;
@@ -21,10 +22,17 @@ export function createCelebration(input: {
       date: input.date,
     });
     db.query(
-      "INSERT INTO participants (id, celebration_id, name, token, is_host, included) VALUES ($id, $cid, $name, $token, 1, $included)",
-    ).run({ id: host.id, cid: celebrationId, name: input.hostName, token: host.token, included: input.hostIncluded ? 1 : 0 });
+      "INSERT INTO participants (id, celebration_id, name, token, user_id, is_host, included) VALUES ($id, $cid, $name, $token, $uid, 1, $included)",
+    ).run({
+      id: host.id,
+      cid: celebrationId,
+      name: input.hostName,
+      token: host.token,
+      uid: input.userId,
+      included: input.hostIncluded ? 1 : 0,
+    });
   })();
-  return { celebrationId, hostToken: host.token };
+  return celebrationId;
 }
 
 export function updateCelebrationDetails(id: string, input: { name: string; date: string; giftAmount: string | null }) {
@@ -42,6 +50,22 @@ export function getParticipantByToken(celebrationId: string, token: string | und
     .get(celebrationId, token);
 }
 
+export function getParticipantByUser(celebrationId: string, userId: string) {
+  return db
+    .query<Participant, [string, string]>("SELECT * FROM participants WHERE celebration_id = ? AND user_id = ?")
+    .get(celebrationId, userId);
+}
+
+/** Ties a spot to an account. False if that account already has another spot in this celebration. */
+export function linkParticipantToUser(celebrationId: string, participantId: string, userId: string) {
+  return db.transaction(() => {
+    const existing = getParticipantByUser(celebrationId, userId);
+    if (existing && existing.id !== participantId) return false;
+    db.query("UPDATE participants SET user_id = ? WHERE id = ? AND celebration_id = ?").run(userId, participantId, celebrationId);
+    return true;
+  })();
+}
+
 export function getParticipant(id: string) {
   return db.query<Participant, [string]>("SELECT * FROM participants WHERE id = ?").get(id);
 }
@@ -52,14 +76,20 @@ export function listParticipants(celebrationId: string) {
     .all(celebrationId);
 }
 
-/** `addedByHost` people get a one-time claim link instead of being signed in on this device. */
-export function addParticipant(celebrationId: string, name: string, { addedByHost = false } = {}) {
-  name = normalizeName(name);
-  const p = { id: nanoid(12), token: nanoid(32), claimToken: addedByHost ? nanoid(16) : null };
+/** Someone joining with their account. */
+export function addParticipant(celebrationId: string, name: string, userId: string) {
+  insertParticipant(celebrationId, name, { userId, claimToken: null });
+}
+
+/** The host adds someone by hand; they get a one-time claim link to tie the spot to their account. */
+export function addParticipantByHost(celebrationId: string, name: string) {
+  insertParticipant(celebrationId, name, { userId: null, claimToken: nanoid(16) });
+}
+
+function insertParticipant(celebrationId: string, name: string, o: { userId: string | null; claimToken: string | null }) {
   db.query(
-    "INSERT INTO participants (id, celebration_id, name, token, claim_token) VALUES ($id, $cid, $name, $token, $claim)",
-  ).run({ id: p.id, cid: celebrationId, name, token: p.token, claim: p.claimToken });
-  return p;
+    "INSERT INTO participants (id, celebration_id, name, token, user_id, claim_token) VALUES ($id, $cid, $name, $token, $uid, $claim)",
+  ).run({ id: nanoid(12), cid: celebrationId, name: normalizeName(name), token: nanoid(32), uid: o.userId, claim: o.claimToken });
 }
 
 export function getParticipantByClaim(celebrationId: string, claimToken: string) {
@@ -69,8 +99,8 @@ export function getParticipantByClaim(celebrationId: string, claimToken: string)
 }
 
 /**
- * Host issues a fresh one-time link for a guest who lost their session (cleared browser, new phone).
- * Replaces any earlier unused link for that guest.
+ * Host issues a fresh one-time link for a guest who can't get in (forgot their password, lost their
+ * account). Replaces any earlier unused link for that guest.
  */
 export function issueClaimLink(celebrationId: string, participantId: string) {
   const claimToken = nanoid(16);
@@ -81,17 +111,18 @@ export function issueClaimLink(celebrationId: string, participantId: string) {
 }
 
 /**
- * Uses up the claim link and returns a fresh session token, or null if it was already used.
- * Rotating the token signs out any other device holding this spot, so a recovery link can't be
- * used to quietly share someone's session (they'd notice being signed out).
+ * Uses up the claim link and moves the spot to `userId`'s account (away from any account that held it,
+ * which is what makes the link work as recovery). Fails if the link was used or the account already
+ * has another spot here.
  */
-export function claimParticipant(celebrationId: string, claimToken: string) {
-  return db.transaction(() => {
+export function claimParticipant(celebrationId: string, claimToken: string, userId: string) {
+  return db.transaction((): { ok: true } | { ok: false; reason: "used" | "has-spot" } => {
     const p = getParticipantByClaim(celebrationId, claimToken);
-    if (!p) return null;
-    const token = nanoid(32);
-    db.query("UPDATE participants SET claim_token = NULL, token = ? WHERE id = ?").run(token, p.id);
-    return token;
+    if (!p) return { ok: false, reason: "used" };
+    const existing = getParticipantByUser(celebrationId, userId);
+    if (existing && existing.id !== p.id) return { ok: false, reason: "has-spot" };
+    db.query("UPDATE participants SET claim_token = NULL, user_id = ? WHERE id = ?").run(userId, p.id);
+    return { ok: true };
   })();
 }
 

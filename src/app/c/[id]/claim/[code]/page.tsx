@@ -6,6 +6,8 @@ import { io } from "next/cache";
 import { claimSpotAction } from "@/app/actions";
 import { getCelebration, getParticipantByClaim, listParticipants } from "@/lib/data";
 import { getCurrentParticipant } from "@/lib/session";
+import { getCurrentUser } from "@/lib/auth";
+import { AuthForm } from "@/components/auth-form";
 import { ClaimButton } from "@/components/claim-button";
 import { getBaseUrl } from "@/lib/url";
 
@@ -43,6 +45,7 @@ async function Claim({ params }: { params: PageProps<"/c/[id]/claim/[code]">["pa
   if (!celebration) notFound();
 
   const person = getParticipantByClaim(id, code);
+  const user = await getCurrentUser();
   const me = await getCurrentParticipant(id);
   const host = listParticipants(id).find((p) => p.is_host);
 
@@ -55,20 +58,32 @@ async function Claim({ params }: { params: PageProps<"/c/[id]/claim/[code]">["pa
             <>
               <h1 className="mt-2 font-display text-4xl italic">Are you {person.name}?</h1>
               <p className="mt-4 text-ink/70">
-                {host ? host.name : "The organizer"} sent you this link to open your spot on this phone or browser. It works once, and
-                signs out any other device that was using your spot. Your wish list and drawn name come with you.
+                {host ? host.name : "The organizer"} sent you this link to put {person.name}&rsquo;s spot on your account. It works once.
+                Your wish list and drawn name come with it.
               </p>
-              {me && !me.is_host && (
-                <p className="mt-3 text-sm text-ink/55">This device is signed in as {me.name}. Claiming will switch it to {person.name}.</p>
+              {!user ? (
+                <>
+                  <p className="mt-3 text-sm text-ink/55">Create an account first, or sign in if you have one.</p>
+                  <AuthForm />
+                </>
+              ) : (
+                <>
+                  {me && !me.is_host && me.id !== person.id && (
+                    <p className="mt-3 text-sm text-ink/55">
+                      @{user.username} is already in this celebration as {me.name}. Sign out and use another account to claim this
+                      spot.
+                    </p>
+                  )}
+                  <ClaimButton name={person.name} action={claimSpotAction.bind(null, id, code)} />
+                </>
               )}
-              <ClaimButton name={person.name} action={claimSpotAction.bind(null, id, code)} />
               <p className="mt-4 text-xs text-ink/45">Not {person.name}? Close this page and let the host know.</p>
             </>
           ) : (
             <>
               <h1 className="mt-2 font-display text-3xl italic">This link has been used</h1>
               <p className="mt-4 text-ink/70">
-                Someone already claimed this spot. If that was you, open the celebration on the device you used. Otherwise, ask{" "}
+                Someone already claimed this spot. If that was you, sign in with the account you used. Otherwise, ask{" "}
                 {host ? host.name : "the host"} for help.
               </p>
               <Link href={`/c/${id}`} className="btn mt-8 w-full">

@@ -8,6 +8,7 @@ import {
   hostAddParticipantAction,
   issueClaimLinkAction,
   joinCelebrationAction,
+  linkLegacySpotAction,
   openDrawingAction,
   addWishAction,
   removeParticipantAction,
@@ -18,9 +19,10 @@ import {
   updateDetailsAction,
   updateWishAction,
 } from "@/app/actions";
-import { getCelebration, getParticipant, listParticipants, listWishlist, wishCounts } from "@/lib/data";
+import { getCelebration, getParticipant, getParticipantByUser, listParticipants, listWishlist, wishCounts } from "@/lib/data";
 import type { Celebration, Participant } from "@/lib/db";
-import { getCurrentParticipant } from "@/lib/session";
+import { getCurrentUser, type CurrentUser } from "@/lib/auth";
+import { getLegacyParticipant } from "@/lib/session";
 import { getBaseUrl } from "@/lib/url";
 import { JoinForm } from "@/components/join-form";
 import { WishForm } from "@/components/wish-form";
@@ -35,6 +37,8 @@ import { DetailsEditor } from "@/components/details-editor";
 import { AddPersonForm } from "@/components/add-person-form";
 import { CopyButton } from "@/components/copy-button";
 import { RecoveryLinkButton } from "@/components/recovery-link-button";
+import { AuthForm } from "@/components/auth-form";
+import { LinkSpotButton } from "@/components/link-spot-button";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -72,7 +76,10 @@ async function Celebration({ params }: { params: PageProps<"/c/[id]">["params"] 
   const celebration = getCelebration(id);
   if (!celebration) notFound();
 
-  const me = await getCurrentParticipant(id);
+  const user = await getCurrentUser();
+  const me = user ? getParticipantByUser(id, user.id) : null;
+  // Joined on this browser before accounts existed: they must make an account before going on.
+  const legacy = me ? null : await getLegacyParticipant(id);
   const participants = listParticipants(id);
 
   return (
@@ -80,9 +87,41 @@ async function Celebration({ params }: { params: PageProps<"/c/[id]">["params"] 
       <CelebrationHeader celebration={celebration} />
       {me ? (
         <Dashboard celebration={celebration} me={me} participants={participants} />
+      ) : legacy ? (
+        <UpgradeCard celebration={celebration} spotName={legacy.name} user={user} />
       ) : (
-        <JoinCard celebration={celebration} participants={participants} />
+        <JoinCard celebration={celebration} participants={participants} user={user} />
       )}
+    </div>
+  );
+}
+
+function UpgradeCard({ celebration, spotName, user }: { celebration: Celebration; spotName: string; user: CurrentUser | null }) {
+  return (
+    <div className="mx-auto max-w-lg pt-10">
+      <div className="tag-wrap -rotate-1">
+        <div className="tag">
+          <p className="field-label text-center">Welcome back, {spotName}</p>
+          <h2 className="mt-2 text-center font-display text-3xl italic">Keep your spot safe</h2>
+          {user ? (
+            <>
+              <p className="mt-3 text-center text-ink/65">
+                You&rsquo;re signed in as <strong>@{user.username}</strong>. Save {spotName}&rsquo;s spot to this account so you can open
+                it from any device.
+              </p>
+              <LinkSpotButton label={`Save to @${user.username}`} action={linkLegacySpotAction.bind(null, celebration.id)} />
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-center text-ink/65">
+                We now use accounts so you never lose your wish list or drawn name. Create one to keep going. If you already have one
+                from another celebration, sign in instead.
+              </p>
+              <AuthForm link={celebration.id} />
+            </>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
@@ -142,25 +181,43 @@ function CelebrationHeader({ celebration }: { celebration: Celebration }) {
 
 /* ------------------------------------------------------------------ */
 
-function JoinCard({ celebration, participants }: { celebration: Celebration; participants: Participant[] }) {
+function JoinCard({
+  celebration,
+  participants,
+  user,
+}: {
+  celebration: Celebration;
+  participants: Participant[];
+  user: CurrentUser | null;
+}) {
   const host = participants.find((p) => p.is_host);
+  const closed = !!celebration.drawn_at;
   return (
     <div className="mx-auto max-w-lg pt-10">
       <div className="tag-wrap -rotate-1">
         <div className="tag">
           <p className="field-label text-center">You&rsquo;re invited{host ? ` by ${host.name}` : ""}</p>
-          <h2 className="mt-2 text-center font-display text-3xl italic">Join the exchange</h2>
-          {celebration.drawn_at ? (
+          <h2 className="mt-2 text-center font-display text-3xl italic">{user || !closed ? "Join the exchange" : "Sign in"}</h2>
+          {user && closed ? (
             <p className="mt-6 text-center text-ink/70">
-              The drawing has already started, so registration is closed. Ask {host ? host.name : "the organizer"} if you&rsquo;d
-              still like to join.
+              The drawing has already started, so registration is closed. If you joined with a different account, sign out and sign in
+              with that one. Otherwise, ask {host ? host.name : "the organizer"}.
             </p>
-          ) : (
+          ) : user ? (
             <>
               <p className="mt-3 text-center text-ink/65">
                 {participants.length === 1 ? "1 person has" : `${participants.length} people have`} signed up so far.
               </p>
               <JoinForm action={joinCelebrationAction.bind(null, celebration.id)} />
+            </>
+          ) : (
+            <>
+              <p className="mt-3 text-center text-ink/65">
+                {closed
+                  ? "The drawing has started. If you already joined, sign in to see your wish list and draw your name."
+                  : "Create an account to join, or sign in if you already have one. Already joined? Signing in takes you to your spot."}
+              </p>
+              <AuthForm defaultMode={closed ? "signin" : "signup"} />
             </>
           )}
         </div>
