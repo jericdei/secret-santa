@@ -55,8 +55,8 @@ async function Claim({ params }: { params: PageProps<"/c/[id]/claim/[code]">["pa
             <>
               <h1 className="mt-2 font-display text-4xl italic">Are you {person.name}?</h1>
               <p className="mt-4 text-ink/70">
-                {host ? host.name : "The organizer"} added you to this Secret Santa. Tap below to claim your spot on this phone or browser.
-                Then you can fill in your wish list and draw a name.
+                {host ? host.name : "The organizer"} sent you this link to open your spot on this phone or browser. It works once, and
+                signs out any other device that was using your spot. Your wish list and drawn name come with you.
               </p>
               {me && !me.is_host && (
                 <p className="mt-3 text-sm text-ink/55">This device is signed in as {me.name}. Claiming will switch it to {person.name}.</p>

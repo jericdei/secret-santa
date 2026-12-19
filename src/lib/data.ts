@@ -68,13 +68,30 @@ export function getParticipantByClaim(celebrationId: string, claimToken: string)
     .get(celebrationId, claimToken);
 }
 
-/** Uses up the claim link and returns the session token, or null if it was already used. */
+/**
+ * Host issues a fresh one-time link for a guest who lost their session (cleared browser, new phone).
+ * Replaces any earlier unused link for that guest.
+ */
+export function issueClaimLink(celebrationId: string, participantId: string) {
+  const claimToken = nanoid(16);
+  const res = db
+    .query("UPDATE participants SET claim_token = ? WHERE id = ? AND celebration_id = ? AND is_host = 0")
+    .run(claimToken, participantId, celebrationId);
+  return res.changes ? claimToken : null;
+}
+
+/**
+ * Uses up the claim link and returns a fresh session token, or null if it was already used.
+ * Rotating the token signs out any other device holding this spot, so a recovery link can't be
+ * used to quietly share someone's session (they'd notice being signed out).
+ */
 export function claimParticipant(celebrationId: string, claimToken: string) {
   return db.transaction(() => {
     const p = getParticipantByClaim(celebrationId, claimToken);
     if (!p) return null;
-    db.query("UPDATE participants SET claim_token = NULL WHERE id = ?").run(p.id);
-    return p.token;
+    const token = nanoid(32);
+    db.query("UPDATE participants SET claim_token = NULL, token = ? WHERE id = ?").run(token, p.id);
+    return token;
   })();
 }
 
@@ -104,6 +121,10 @@ export function addWishlistItem(participantId: string, name: string, url: string
     url,
     note,
   );
+}
+
+export function updateWishlistItem(participantId: string, itemId: string, name: string, url: string | null, note: string | null) {
+  db.query("UPDATE wishlist_items SET name = ?, url = ?, note = ? WHERE id = ? AND participant_id = ?").run(name, url, note, itemId, participantId);
 }
 
 export function removeWishlistItem(participantId: string, itemId: string) {

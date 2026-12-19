@@ -10,10 +10,12 @@ import {
   drawName,
   findParticipantByName,
   getCelebration,
+  issueClaimLink,
   openDrawing,
   removeParticipant,
   removeWishlistItem,
   renameParticipant,
+  updateWishlistItem,
   resetDraw,
   setHostIncluded,
   updateCelebrationDetails,
@@ -118,17 +120,35 @@ export async function claimSpotAction(celebrationId: string, claimToken: string)
   redirect(`/c/${celebrationId}`);
 }
 
+function readWish(fd: FormData) {
+  const name = str(fd, "item", 120);
+  if (!name) return { error: "What would you like?" } as const;
+  const url = normalizeUrl(str(fd, "url", 2000));
+  if (url === false) return { error: "That link doesn't look right." } as const;
+  const note = str(fd, "note", 300) || null;
+  return { name, url, note };
+}
+
 export async function addWishAction(celebrationId: string, _prev: FormState, fd: FormData): Promise<FormState> {
   const me = await getCurrentParticipant(celebrationId);
   if (!me) return { error: "You're not part of this celebration." };
 
-  const name = str(fd, "item", 120);
-  if (!name) return { error: "What would you like?" };
-  const url = normalizeUrl(str(fd, "url", 2000));
-  if (url === false) return { error: "That link doesn't look right." };
-  const note = str(fd, "note", 300) || null;
+  const wish = readWish(fd);
+  if ("error" in wish) return wish;
 
-  addWishlistItem(me.id, name, url, note);
+  addWishlistItem(me.id, wish.name, wish.url, wish.note);
+  revalidatePath(`/c/${celebrationId}`);
+  return undefined;
+}
+
+export async function updateWishAction(celebrationId: string, itemId: string, _prev: FormState, fd: FormData): Promise<FormState> {
+  const me = await getCurrentParticipant(celebrationId);
+  if (!me) return { error: "You're not part of this celebration." };
+
+  const wish = readWish(fd);
+  if ("error" in wish) return wish;
+
+  updateWishlistItem(me.id, itemId, wish.name, wish.url, wish.note);
   revalidatePath(`/c/${celebrationId}`);
   return undefined;
 }
@@ -165,6 +185,13 @@ export async function toggleHostIncludedAction(celebrationId: string, included: 
   await requireHost(celebrationId);
   if (getCelebration(celebrationId)?.drawn_at) return;
   setHostIncluded(celebrationId, included);
+  revalidatePath(`/c/${celebrationId}`);
+}
+
+/** Lets a guest who cleared their browser get back in: a new one-time link the host sends them. */
+export async function issueClaimLinkAction(celebrationId: string, participantId: string) {
+  await requireHost(celebrationId);
+  issueClaimLink(celebrationId, participantId);
   revalidatePath(`/c/${celebrationId}`);
 }
 

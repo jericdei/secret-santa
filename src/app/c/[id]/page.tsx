@@ -6,6 +6,7 @@ import QRCode from "qrcode";
 import {
   drawNameAction,
   hostAddParticipantAction,
+  issueClaimLinkAction,
   joinCelebrationAction,
   openDrawingAction,
   addWishAction,
@@ -15,6 +16,7 @@ import {
   resetDrawAction,
   toggleHostIncludedAction,
   updateDetailsAction,
+  updateWishAction,
 } from "@/app/actions";
 import { getCelebration, getParticipant, listParticipants, listWishlist, wishCounts } from "@/lib/data";
 import type { Celebration, Participant } from "@/lib/db";
@@ -22,6 +24,7 @@ import { getCurrentParticipant } from "@/lib/session";
 import { getBaseUrl } from "@/lib/url";
 import { JoinForm } from "@/components/join-form";
 import { WishForm } from "@/components/wish-form";
+import { WishItem } from "@/components/wish-item";
 import { CopyLink } from "@/components/copy-link";
 import { DrawNameButton, OpenDrawingForm } from "@/components/draw-form";
 import { Envelope } from "@/components/envelope";
@@ -31,6 +34,7 @@ import { NameEditor } from "@/components/name-editor";
 import { DetailsEditor } from "@/components/details-editor";
 import { AddPersonForm } from "@/components/add-person-form";
 import { CopyButton } from "@/components/copy-button";
+import { RecoveryLinkButton } from "@/components/recovery-link-button";
 
 export async function generateMetadata({ params }: PageProps<"/c/[id]">): Promise<Metadata> {
   const { id } = await params;
@@ -225,19 +229,13 @@ async function Dashboard({
 
                 <ul className="mt-6 grid gap-1">
                   {myWishes.map((w, i) => (
-                    <li key={w.id} className="group flex items-center gap-3 border-b border-dashed border-ink/15 py-2">
-                      <span className="w-6 font-mono text-xs text-cranberry">{String(i + 1).padStart(2, "0")}</span>
-                      <div className="min-w-0 flex-1">
-                        <p className="font-display text-lg italic">{w.name}</p>
-                        {w.url && (
-                          <a href={w.url} target="_blank" rel="noopener noreferrer nofollow" className="block truncate font-mono text-xs text-pine-3 underline underline-offset-2">
-                            {w.url.replace(/^https?:\/\//, "")}
-                          </a>
-                        )}
-                        {w.note && <p className="mt-0.5 whitespace-pre-line text-sm text-ink/60">{w.note}</p>}
-                      </div>
-                      <IconButton action={removeWishAction.bind(null, celebration.id, w.id)} label={`Remove ${w.name}`} />
-                    </li>
+                    <WishItem
+                      key={w.id}
+                      wish={w}
+                      index={i}
+                      updateAction={updateWishAction.bind(null, celebration.id, w.id)}
+                      removeAction={removeWishAction.bind(null, celebration.id, w.id)}
+                    />
                   ))}
                   {myWishes.length === 0 && (
                     <li className="py-3 font-display text-lg italic text-ink/45">Your list is empty. What&rsquo;s on your mind?</li>
@@ -448,7 +446,11 @@ async function HostPanel({
                   {p.claim_token ? " · link not opened yet" : ""}
                 </p>
               </div>
-              {p.claim_token && <CopyButton text={`${url}/claim/${p.claim_token}`} label={`Copy ${p.name.split(" ")[0]}'s link`} />}
+              {p.claim_token ? (
+                <CopyButton text={`${url}/claim/${p.claim_token}`} label={`Copy ${p.name.split(" ")[0]}'s link`} />
+              ) : (
+                !p.is_host && <RecoveryLinkButton name={p.name} action={issueClaimLinkAction.bind(null, celebration.id, p.id)} />
+              )}
               {!p.is_host && !drawn && (
                 <IconButton action={removeParticipantAction.bind(null, celebration.id, p.id)} label={`Remove ${p.name}`} tone="light" confirm={`Remove ${p.name} from the exchange?`} />
               )}
