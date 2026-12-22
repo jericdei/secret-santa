@@ -13,7 +13,7 @@ export async function AccountMenu() {
       </Link>
       {user.isAdmin && (
         <Link href="/admin" className="rounded-full border border-brass/50 px-3 py-1 text-brass transition hover:bg-brass/10">
-          Users
+          Admin
         </Link>
       )}
       <button type="submit" className="rounded-full border border-cream/20 px-3 py-1 transition hover:border-brass/60 hover:text-brass">

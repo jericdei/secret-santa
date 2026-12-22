@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { createResetLinkAction } from "@/app/actions";
 import { getCurrentUser, listUsers } from "@/lib/auth";
 import { ResetLinkButton } from "@/components/reset-link-button";
+import { AdminNav } from "@/components/admin-nav";
 
 export const metadata: Metadata = { title: "Users · Secret Santa", robots: { index: false } };
 
@@ -25,8 +26,8 @@ async function Users() {
 
   return (
     <div className="fade-up mx-auto max-w-3xl">
-      <p className="font-mono text-xs uppercase tracking-[0.3em] text-brass">Admin</p>
-      <h1 className="mt-3 font-display text-4xl italic text-cream">Users</h1>
+      <AdminNav active="Users" />
+      <h1 className="mt-5 font-display text-4xl italic text-cream">Users</h1>
       <p className="mt-3 max-w-xl text-cream/65">
         Make a reset link for someone who forgot their password. It works once, for 24 hours, and signs them out everywhere. Send it to
         them yourself. It&rsquo;s only shown once.

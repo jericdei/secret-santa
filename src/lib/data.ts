@@ -260,3 +260,33 @@ export function listUserCelebrations(userId: string) {
   const past = rows.filter((r) => r.date < today).sort((a, b) => b.date.localeCompare(a.date));
   return { upcoming, past };
 }
+
+/* ----------------------------------- admin ----------------------------------- */
+
+export type AdminCelebrationRow = Celebration & { host_name: string | null; people: number; drawn: number; guests: number };
+
+/** Every celebration, newest event date first. Admin only: callers must check. */
+export function listAllCelebrations() {
+  return db
+    .query<AdminCelebrationRow, []>(
+      `SELECT c.*,
+         (SELECT h.name FROM participants h WHERE h.celebration_id = c.id AND h.is_host = 1) AS host_name,
+         (SELECT COUNT(*) FROM participants p WHERE p.celebration_id = c.id) AS guests,
+         (SELECT COUNT(*) FROM participants p WHERE p.celebration_id = c.id AND p.included = 1) AS people,
+         (SELECT COUNT(*) FROM participants p WHERE p.celebration_id = c.id AND p.included = 1 AND p.assigned_to IS NOT NULL) AS drawn
+       FROM celebrations c ORDER BY c.date DESC, c.created_at DESC`,
+    )
+    .all();
+}
+
+export type AdminParticipantRow = Participant & { username: string | null };
+
+/** A celebration's participants with their account usernames. Admin only: callers must check. */
+export function listParticipantsWithUsers(celebrationId: string) {
+  return db
+    .query<AdminParticipantRow, [string]>(
+      `SELECT p.*, u.username FROM participants p LEFT JOIN users u ON u.id = p.user_id
+       WHERE p.celebration_id = ? ORDER BY p.is_host DESC, p.created_at ASC`,
+    )
+    .all(celebrationId);
+}
