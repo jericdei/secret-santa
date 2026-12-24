@@ -1,24 +1,27 @@
-"use client";
+import type { ReactNode } from "react";
 
-import { useState, type ReactNode } from "react";
-
+/**
+ * The reveal works without JavaScript: tapping the seal (a <label>) ticks a hidden checkbox and CSS
+ * does the rest. Browsers older than what Next.js supports (e.g. Safari 15 on an iPhone 6s) never run
+ * the page's JS, so a JS click handler here would leave those people unable to see who they drew.
+ */
 export function Envelope({ santaName, gifteeName, children }: { santaName: string; gifteeName: string; children: ReactNode }) {
-  const [open, setOpen] = useState(false);
-
   return (
     <section className="fade-up">
       <p className="mb-4 font-mono text-xs uppercase tracking-[0.3em] text-brass">A letter for {santaName}</p>
-      <div className={`envelope relative ${open ? "open" : ""}`}>
+      <div className="envelope relative">
+        <input type="checkbox" id="envelope-toggle" className="envelope-toggle sr-only" aria-label="Open the envelope" />
         <div className="envelope-stage relative mx-auto max-w-xl pt-16">
           {/* letter */}
           <div className="envelope-letter relative z-10 mx-5 rounded-t-xl bg-paper p-6 pb-24 text-ink shadow-lg sm:mx-8 sm:p-8 sm:pb-28">
             <p className="field-label">You are the Secret Santa for</p>
             <p className="mt-2 font-display text-4xl italic text-cranberry sm:text-5xl [font-variation-settings:'SOFT'_100,'WONK'_1]">
-              {open ? gifteeName : "• • • • •"}
+              <span className="envelope-closed-only">• • • • •</span>
+              <span className="envelope-open-only">{gifteeName}</span>
             </p>
-            <div className={`mt-5 transition-opacity duration-500 ${open ? "opacity-100 delay-700" : "opacity-0"}`}>
+            <div className="envelope-wishes mt-5">
               <p className="field-label mb-2">Their wish list</p>
-              {open && children}
+              {children}
             </div>
           </div>
 
@@ -28,29 +31,25 @@ export function Envelope({ santaName, gifteeName, children }: { santaName: strin
           </div>
 
           {/* flap */}
-          <div className="envelope-flap absolute inset-x-0 bottom-8 z-30 h-28 bg-cranberry-dark sm:h-32" style={{ zIndex: open ? 0 : 30 }} />
+          <div className="envelope-flap absolute inset-x-0 bottom-8 h-28 bg-cranberry-dark sm:h-32" />
 
-          {!open && (
-            <button
-              type="button"
-              onClick={() => setOpen(true)}
-              className="seal absolute left-1/2 bottom-2 z-40 grid size-24 -translate-x-1/2 place-items-center rounded-full font-mono text-[0.6rem] uppercase leading-tight tracking-[0.15em] text-cream transition hover:scale-105"
-            >
+          <label
+            htmlFor="envelope-toggle"
+            className="envelope-seal seal absolute left-1/2 bottom-2 z-40 -ml-12 grid size-24 cursor-pointer select-none place-items-center rounded-full text-center font-mono text-[0.6rem] uppercase leading-tight tracking-[0.15em] text-cream transition-transform hover:scale-105"
+          >
+            <span>
               Tear
               <br />
               open
-            </button>
-          )}
+            </span>
+          </label>
         </div>
-        {open && (
-          <button
-            type="button"
-            onClick={() => setOpen(false)}
-            className="mx-auto mt-4 block font-mono text-xs uppercase tracking-[0.2em] text-cream/50 underline underline-offset-4 hover:text-cream"
-          >
-            Seal it back up
-          </button>
-        )}
+        <label
+          htmlFor="envelope-toggle"
+          className="envelope-open-only mx-auto mt-4 w-fit cursor-pointer font-mono text-xs uppercase tracking-[0.2em] text-cream/50 underline underline-offset-4 hover:text-cream"
+        >
+          Seal it back up
+        </label>
       </div>
     </section>
   );
